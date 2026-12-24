@@ -1,0 +1,14 @@
+{
+  "name": "Gráfica Modelo — Sistema de Gestão",
+  "short_name": "GM Gestão",
+  "description": "Gestão de estoque, solicitações, compras e recebimentos da Gráfica Modelo.",
+  "start_url": "app.html",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#161a1f",
+  "theme_color": "#76B82A",
+  "icons": [
+    { "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

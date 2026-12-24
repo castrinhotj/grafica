@@ -36,13 +36,20 @@ var I = {
   edit:'<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z"/>',
   check:'<path d="M20 6 9 17l-5-5"/>', money:'<circle cx="12" cy="12" r="10"/><path d="M12 6v12M9 9h4.5a2 2 0 0 1 0 4H9m0 0h5"/>',
   alert:'<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  refresh:'<path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>',
+  abc:'<path d="M4 20V9M10 20V4M16 20v-8M22 20H2"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 };
 function svg(p, size){ return '<svg width="'+(size||18)+'" height="'+(size||18)+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">'+p+'</svg>'; }
 
 /* ---------- Mapa de rotas ---------- */
 var ROUTES = {
+  meudia:       { title:'Meu Dia',             crumb:'Início',        render:viewMeuDia },
   dashboard:    { title:'Dashboard',           crumb:'Início',        render:viewDashboard },
   estoque:      { title:'Estoque',             crumb:'Operação',      render:viewEstoque },
+  reposicao:    { title:'Reposição sugerida',  crumb:'Operação',      render:viewReposicao },
+  abc:          { title:'Curva ABC',           crumb:'Gestão',        render:viewABC },
   solicitacoes: { title:'Solicitações',        crumb:'Operação',      render:viewSolicitacoes },
   'nova-sol':   { title:'Nova solicitação',    crumb:'Solicitações',  render:viewNovaSolicitacao },
   compras:      { title:'Central de Compras',  crumb:'Operação',      render:viewCompras },
@@ -54,9 +61,13 @@ var ROUTES = {
 };
 
 var NAV = [
-  { group:'Principal', items:[ {k:'dashboard', ic:I.dash, t:'Dashboard'} ] },
+  { group:'Principal', items:[
+    {k:'meudia', ic:I.sun, t:'Meu Dia'},
+    {k:'dashboard', ic:I.dash, t:'Dashboard'},
+  ] },
   { group:'Operação',  items:[
     {k:'estoque', ic:I.box, t:'Estoque'},
+    {k:'reposicao', ic:I.refresh, t:'Reposição sugerida', badge:2},
     {k:'solicitacoes', ic:I.inbox, t:'Solicitações', badge:3},
     {k:'compras', ic:I.cart, t:'Central de Compras'},
     {k:'recebimento', ic:I.truck, t:'Recebimento'},
@@ -67,6 +78,7 @@ var NAV = [
   ]},
   { group:'Gestão',    items:[
     {k:'relatorios', ic:I.report, t:'Relatórios'},
+    {k:'abc', ic:I.abc, t:'Curva ABC'},
     {k:'notificacoes', ic:I.bell, t:'Notificações', soon:true},
   ]},
   { group:'Sistema',   items:[
@@ -145,6 +157,34 @@ function priBadge(p){
   if (p==='Atenção') return '<span class="badge b-warn">Atenção</span>';
   return '<span class="badge b-neutral plain">Normal</span>';
 }
+/* Consumo / cobertura / valor (para ABC, reposição e cobertura em dias) */
+function consumoDiario(m){ return Math.max(1, Math.round(m.rep / 6)); }
+function coberturaDias(m){ var d = disp(m); return d <= 0 ? 0 : Math.round(d / consumoDiario(m)); }
+function coberturaBadge(m){
+  var dias = coberturaDias(m);
+  var cls = dias <= 0 ? 'b-zero' : (dias < 7 ? 'b-danger' : (dias < 15 ? 'b-warn' : 'b-ok'));
+  return '<span class="badge '+cls+'">'+(dias<=0?'0 dias':dias+' dias')+'</span>';
+}
+var PRECO_CAT = { 'Papel':2.1, 'Tinta':86, 'Mídia':39, 'Insumo':18, 'Acabamento':64, 'Peça':47 };
+function precoUnit(m){ return PRECO_CAT[m.cat] || 12; }
+function valorEstoque(m){ return Math.round(disp(m) * precoUnit(m)); }
+function brl(n){ return 'R$ ' + nf(n); }
+function sugeridoRepor(m){ return Math.max(0, m.max - disp(m)); }
+/* Kardex (extrato) — ilustrativo, saldo acumulado consistente terminando no físico atual */
+function kardex(m){
+  var f = m.fisico;
+  var movs = [
+    { data:'15/12/2026', tipo:'Entrada', ref:'PC-0180',        delta: Math.round(f*0.30) },
+    { data:'18/12/2026', tipo:'Saída',   ref:'Req. produção',  delta: -Math.round(f*0.18) },
+    { data:'20/12/2026', tipo:'Ajuste',  ref:'Inventário',     delta: Math.round(f*0.03) },
+    { data:'22/12/2026', tipo:'Saída',   ref:'Req. produção',  delta: -Math.round(f*0.12) },
+    { data:'24/12/2026', tipo:'Entrada', ref:'PC-0198',        delta: 0 }
+  ];
+  var sum = movs.reduce(function(a,b){ return a + b.delta; }, 0);
+  movs[movs.length-1].delta += (f - sum);
+  var saldo = 0; movs.forEach(function(mv){ saldo += mv.delta; mv.saldo = saldo; });
+  return movs.reverse();
+}
 
 /* ============================================================
    Modal de detalhe ("direcionar para a informação")
@@ -179,9 +219,17 @@ function abrirMaterial(cod){
     +   di('Saldo físico', nf(m.fisico)+' '+m.un) + di('Reservado', nf(m.reserv)+' '+m.un)
     +   di('Disponível', '<span style="color:var(--brand-700)">'+nf(d)+' '+m.un+'</span>') + di('Estoque mínimo', nf(m.min)+' '+m.un)
     +   di('Ponto de reposição', nf(m.rep)+' '+m.un) + di('Estoque máximo', nf(m.max)+' '+m.un)
+    +   di('Cobertura estimada', coberturaDias(m)+' dias') + di('Valor em estoque', brl(valorEstoque(m)))
     +   di('Fornecedor preferencial', m.forn) + di('Localização', 'Prateleira '+m.loc)
     + '</div>'
-    + '<p class="help" style="margin-top:14px">Ponto de reposição = consumo médio × prazo de entrega + reserva de segurança.</p>'
+    + '<label style="display:block;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--text-mute);font-weight:700;margin:18px 0 8px">Movimentações (Kardex)</label>'
+    + '<div class="table-wrap"><table class="tbl"><thead><tr><th>Data</th><th>Tipo</th><th>Documento</th><th style="text-align:right">Qtd.</th><th style="text-align:right">Saldo</th></tr></thead><tbody>'
+    +   kardex(m).map(function(mv){ var c = mv.delta>=0?'var(--ok)':'var(--danger)';
+        return '<tr><td class="cell-mute">'+mv.data+'</td><td>'+mv.tipo+'</td><td class="cell-mute">'+mv.ref+'</td>'
+          + '<td class="cell-mono" style="text-align:right;color:'+c+'">'+(mv.delta>=0?'+':'')+nf(mv.delta)+'</td>'
+          + '<td class="cell-mono cell-strong" style="text-align:right">'+nf(mv.saldo)+'</td></tr>'; }).join('')
+    + '</tbody></table></div>'
+    + '<p class="help" style="margin-top:12px">Ponto de reposição = consumo médio × prazo de entrega + reserva de segurança.</p>'
     + '</div>'
     + '<div class="m-foot"><button class="btn btn-outline btn-sm" onclick="closeModal()">Fechar</button>'
     +   '<button class="btn btn-outline btn-sm">'+svg(I.edit,15)+' Editar</button>'
@@ -263,6 +311,144 @@ function abrirRecebimento(pc){
     + '<div class="m-foot"><button class="btn btn-outline btn-sm" onclick="closeModal()">Fechar</button>'
     +   '<button class="btn btn-primary btn-sm" onclick="closeModal()">'+svg(I.check,15)+' Dar entrada no estoque</button></div>'
   );
+}
+
+/* ============================================================
+   VIEW: Meu Dia (pendências do usuário)
+   ============================================================ */
+function viewMeuDia(){
+  var repo = GM.materiais.filter(function(m){ return disp(m) <= m.rep; });
+  var zero = GM.materiais.filter(function(m){ return disp(m) <= 0; });
+  var pend = [
+    { ic:I.inbox, c:'b', val:7, label:'Solicitações para validar', go:'solicitacoes' },
+    { ic:I.refresh, c:'y', val:repo.length, label:'Itens para repor', go:'reposicao' },
+    { ic:I.cart, c:'y', val:3, label:'Compras para aprovar', go:'compras' },
+    { ic:I.truck, c:'b', val:2, label:'Pedidos para receber', go:'recebimento' },
+  ];
+  var arrow = '<span class="go">'+svg('<path d="M5 12h14M13 6l6 6-6 6"/>',16)+'</span>';
+  var cards = pend.map(function(k){
+    return '<a class="kpi clickable" href="#/'+k.go+'">'+arrow+'<div class="kpi-ic '+k.c+'">'+svg(k.ic,20)+'</div><div class="kpi-val">'+k.val+'</div><div class="kpi-label">'+k.label+'</div></a>';
+  }).join('');
+
+  var rotina = [
+    { d:'Segunda e quinta · até 09h', t:'Conferir saldos e enviar demandas (Plotter/Impressão)', done:true },
+    { d:'Segunda e quinta · até 11h', t:'Gerente valida as demandas', cur:true },
+    { d:'Segunda e quinta · tarde', t:'Cotações e pedidos', done:false },
+    { d:'Sexta · até 16h', t:'Revisar pendências', done:false },
+    { d:'Diário', t:'Conferir materiais críticos e registrar urgências', done:false },
+  ];
+  var rot = rotina.map(function(r){
+    var cls = r.done ? 'done' : (r.cur ? 'cur' : '');
+    return '<div class="tl-item '+cls+'"><div class="tl-dot"></div><div class="tl-b"><b>'+r.t+'</b><br><span>'+r.d+'</span></div></div>';
+  }).join('');
+
+  var alertas = ''
+    + '<div class="act-item"><div class="ai-ic" style="background:rgba(224,49,49,.12);color:var(--danger)">'+svg(I.alert,16)+'</div><div class="ai-body"><b>'+ (zero.length) +' material(is) zerado(s)</b> <span>'+(zero[0]?zero[0].nome:'')+'</span></div><a class="ai-time link" href="#/estoque">ver</a></div>'
+    + '<div class="act-item"><div class="ai-ic" style="background:rgba(232,164,0,.14);color:var(--warn)">'+svg(I.refresh,16)+'</div><div class="ai-body"><b>'+repo.length+' abaixo do ponto de reposição</b> <span>gerar compra sugerida</span></div><a class="ai-time link" href="#/reposicao">repor</a></div>'
+    + '<div class="act-item"><div class="ai-ic" style="background:rgba(232,164,0,.14);color:var(--warn)">'+svg(I.truck,16)+'</div><div class="ai-body"><b>1 recebimento com divergência</b> <span>Vinil Adesivo · PC-0190</span></div><a class="ai-time link" href="#/recebimento">conferir</a></div>'
+    + '<div class="act-item"><div class="ai-ic" style="background:rgba(47,127,209,.12);color:var(--info)">'+svg(I.clock,16)+'</div><div class="ai-body"><b>2 pedidos próximos do prazo</b> <span>acompanhar entregas</span></div><a class="ai-time link" href="#/compras">abrir</a></div>';
+
+  return ''
+  + '<div class="page-head"><div><h2>Bom dia, Tiago 👋</h2><p>Quinta-feira, 24 de dezembro de 2026 · aqui estão suas pendências</p></div>'
+  +   '<div class="toolbar"><a class="btn btn-primary btn-sm" href="#/reposicao">'+svg(I.refresh,16)+' Reposição sugerida</a></div></div>'
+  + '<div class="grid cols-4" style="margin-bottom:16px">'+cards+'</div>'
+  + '<div class="grid cols-3">'
+  +   '<div class="card span-2"><div class="card-head"><h3>Alertas e tarefas de hoje</h3></div><div class="card-pad act-list">'+alertas+'</div></div>'
+  +   '<div class="card"><div class="card-head"><h3>Rotina da semana</h3></div><div class="card-pad"><div class="timeline">'+rot+'</div></div></div>'
+  + '</div>';
+}
+
+/* ============================================================
+   VIEW: Reposição sugerida (gera compra em 1 clique)
+   ============================================================ */
+function viewReposicao(){
+  var itens = GM.materiais.filter(function(m){ return disp(m) <= m.rep; })
+                .sort(function(a,b){ return coberturaDias(a) - coberturaDias(b); });
+  var valorTotal = itens.reduce(function(a,m){ return a + sugeridoRepor(m) * precoUnit(m); }, 0);
+  var rows = itens.map(function(m){
+    var st = statusEstoque(m);
+    return '<tr>'
+      + '<td data-label=""><input type="checkbox" class="repo-check" data-cod="'+m.cod+'" checked style="width:17px;height:17px"></td>'
+      + '<td><div class="cell-strong">'+m.nome+'</div><div class="cell-mute" style="font-size:12px">'+m.cod+' · '+m.forn+'</div></td>'
+      + '<td data-label="Disponível" class="cell-mono cell-strong">'+nf(disp(m))+' <span class="cell-mute">'+m.un+'</span></td>'
+      + '<td data-label="Cobertura">'+coberturaBadge(m)+'</td>'
+      + '<td data-label="Ponto rep." class="cell-mono cell-mute hide-phone">'+nf(m.rep)+'</td>'
+      + '<td data-label="Estoque máx." class="cell-mono cell-mute hide-phone">'+nf(m.max)+'</td>'
+      + '<td data-label="Sugerido" class="cell-mono cell-strong" style="color:var(--brand-700)">'+nf(sugeridoRepor(m))+' '+m.un+'</td>'
+      + '<td data-label="Status">'+'<span class="badge '+st.cls+'">'+st.txt+'</span></td>'
+      + '</tr>';
+  }).join('');
+
+  return ''
+  + '<div class="page-head"><div><h2>Reposição sugerida</h2><p>O sistema calcula o que comprar: quantidade sugerida = estoque máximo − disponível</p></div>'
+  +   '<div class="toolbar"><button class="btn btn-outline btn-sm" onclick="toggleAllRepo()">Marcar / desmarcar</button>'
+  +   '<button class="btn btn-primary btn-sm" onclick="gerarSolicitacaoRepo()">'+svg(I.check,16)+' Gerar solicitação de compra</button></div></div>'
+  + '<div class="grid cols-4" style="margin-bottom:16px">'
+  +   '<div class="kpi"><div class="kpi-ic y">'+svg(I.refresh,20)+'</div><div class="kpi-val">'+itens.length+'</div><div class="kpi-label">Itens a repor</div></div>'
+  +   '<div class="kpi"><div class="kpi-ic r">'+svg(I.alert,20)+'</div><div class="kpi-val">'+itens.filter(function(m){return disp(m)<=0;}).length+'</div><div class="kpi-label">Zerados</div></div>'
+  +   '<div class="kpi"><div class="kpi-ic b">'+svg(I.clock,20)+'</div><div class="kpi-val">'+ (itens.filter(function(m){return coberturaDias(m)<7;}).length) +'</div><div class="kpi-label">Cobertura &lt; 7 dias</div></div>'
+  +   '<div class="kpi"><div class="kpi-ic g">'+svg(I.money,20)+'</div><div class="kpi-val">'+brl(Math.round(valorTotal))+'</div><div class="kpi-label">Investimento estimado</div></div>'
+  + '</div>'
+  + '<div class="card"><div class="table-wrap"><table class="tbl tbl-cards"><thead><tr>'
+  +   '<th></th><th>Material</th><th>Disponível</th><th>Cobertura</th><th>Ponto rep.</th><th>Estoque máx.</th><th>Sugerido</th><th>Status</th>'
+  +   '</tr></thead><tbody>'+rows+'</tbody></table></div></div>'
+  + '<p class="help" style="margin-top:14px">💡 Isso automatiza a rotina de segunda/quinta: em vez de conferir item a item, o encarregado revisa a lista pronta e envia a solicitação.</p>';
+}
+function toggleAllRepo(){
+  var cbs = [].slice.call(document.querySelectorAll('.repo-check'));
+  var allOn = cbs.every(function(c){ return c.checked; });
+  cbs.forEach(function(c){ c.checked = !allOn; });
+}
+function gerarSolicitacaoRepo(){
+  var cods = [].slice.call(document.querySelectorAll('.repo-check:checked')).map(function(c){ return c.getAttribute('data-cod'); });
+  if (!cods.length) { alert('Selecione ao menos um item.'); return; }
+  var mats = cods.map(function(c){ return GM.materiais.filter(function(m){ return m.cod===c; })[0]; }).filter(Boolean);
+  var linhas = mats.map(function(m){ return '<tr><td class="cell-strong">'+m.nome+'</td><td class="cell-mono" style="text-align:right">'+nf(sugeridoRepor(m))+' '+m.un+'</td></tr>'; }).join('');
+  var valor = mats.reduce(function(a,m){ return a + sugeridoRepor(m)*precoUnit(m); }, 0);
+  openModal(
+    mHead('Solicitação gerada ✓', cods.length + ' item(ns) · estimativa ' + brl(Math.round(valor)))
+    + '<div class="m-body"><p class="help" style="margin-bottom:12px">Número gerado: <b>SOL-2026-0482</b> · status inicial: Aguardando validação.</p>'
+    + '<div class="table-wrap"><table class="tbl"><thead><tr><th>Material</th><th style="text-align:right">Qtd. sugerida</th></tr></thead><tbody>'+linhas+'</tbody></table></div></div>'
+    + '<div class="m-foot"><button class="btn btn-outline btn-sm" onclick="closeModal()">Fechar</button>'
+    +   '<a class="btn btn-primary btn-sm" href="#/solicitacoes" onclick="closeModal()">Ver solicitações</a></div>'
+  );
+}
+
+/* ============================================================
+   VIEW: Curva ABC
+   ============================================================ */
+function viewABC(){
+  var lista = GM.materiais.map(function(m){ return { m:m, v:valorEstoque(m) }; })
+               .sort(function(a,b){ return b.v - a.v; });
+  var total = lista.reduce(function(a,x){ return a + x.v; }, 0) || 1;
+  var acc = 0;
+  var counts = { A:0, B:0, C:0 }, valCls = { A:0, B:0, C:0 };
+  lista.forEach(function(x){ acc += x.v; var p = acc/total*100; x.cls = p<=80?'A':(p<=95?'B':'C'); x.accP = p; counts[x.cls]++; valCls[x.cls]+=x.v; });
+  var rows = lista.map(function(x){
+    var badge = { A:'b-ok', B:'b-warn', C:'b-zero' }[x.cls];
+    return '<tr>'
+      + '<td><div class="cell-strong">'+x.m.nome+'</div><div class="cell-mute" style="font-size:12px">'+x.m.cod+'</div></td>'
+      + '<td data-label="Categoria" class="hide-phone"><span class="badge b-neutral plain">'+x.m.cat+'</span></td>'
+      + '<td data-label="Valor em estoque" class="cell-mono cell-strong">'+brl(x.v)+'</td>'
+      + '<td data-label="% do total" class="cell-mono cell-mute">'+(x.v/total*100).toFixed(1)+'%</td>'
+      + '<td data-label="% acumulado" class="cell-mono cell-mute hide-phone">'+x.accP.toFixed(1)+'%</td>'
+      + '<td data-label="Classe"><span class="badge '+badge+'">Classe '+x.cls+'</span></td>'
+      + '</tr>';
+  }).join('');
+  function abcCard(cls, titulo, cor){
+    return '<div class="kpi"><div class="kpi-ic '+cor+'">'+svg(I.abc,20)+'</div><div class="kpi-val">'+counts[cls]+' itens</div>'
+      + '<div class="kpi-label">Classe '+cls+' · '+titulo+'</div><div class="kpi-delta up" style="color:var(--text-soft)">'+Math.round(valCls[cls]/total*100)+'% do valor</div></div>';
+  }
+  return ''
+  + '<div class="page-head"><div><h2>Curva ABC de materiais</h2><p>Priorize atenção e negociação pelos itens que concentram o valor em estoque</p></div>'
+  +   '<div class="toolbar"><button class="btn btn-outline btn-sm">'+svg(I.down,16)+' Exportar</button></div></div>'
+  + '<div class="grid cols-3" style="margin-bottom:16px">'
+  +   abcCard('A','alta prioridade','g') + abcCard('B','média','y') + abcCard('C','baixa','b')
+  + '</div>'
+  + '<div class="card"><div class="table-wrap"><table class="tbl tbl-cards"><thead><tr>'
+  +   '<th>Material</th><th>Categoria</th><th>Valor em estoque</th><th>% do total</th><th>% acumulado</th><th>Classe</th>'
+  +   '</tr></thead><tbody>'+rows+'</tbody></table></div></div>'
+  + '<p class="help" style="margin-top:14px">💡 Classe A ≈ 80% do valor (controle rígido), B ≈ próximos 15%, C ≈ últimos 5%. Valores ilustrativos.</p>';
 }
 
 /* ============================================================
@@ -356,6 +542,7 @@ function viewEstoque(){
       + '<td data-label="Físico" class="cell-mono">'+nf(m.fisico)+' <span class="cell-mute">'+m.un+'</span></td>'
       + '<td data-label="Reservado" class="cell-mono cell-mute hide-phone">'+nf(m.reserv)+'</td>'
       + '<td data-label="Disponível" class="cell-mono cell-strong">'+nf(d)+'</td>'
+      + '<td data-label="Cobertura" class="hide-phone">'+coberturaBadge(m)+'</td>'
       + '<td data-label="Nível" class="hide-phone"><div class="stockbar"><i style="width:'+pct+'%;background:'+barColor(st.cls)+'"></i></div></td>'
       + '<td data-label="Status"><span class="badge '+st.cls+'">'+st.txt+'</span></td>'
       + '<td data-label=""><button class="btn btn-ghost btn-icon btn-sm" title="Ver ficha">'+svg(I.eye,16)+'</button></td>'
@@ -375,7 +562,7 @@ function viewEstoque(){
   + '</div></div>'
 
   + '<div class="card"><div class="table-wrap"><table class="tbl tbl-cards"><thead><tr>'
-  +   '<th>Material</th><th>Setor</th><th>Físico</th><th>Reservado</th><th>Disponível</th><th>Nível</th><th>Status</th><th></th>'
+  +   '<th>Material</th><th>Setor</th><th>Físico</th><th>Reservado</th><th>Disponível</th><th>Cobertura</th><th>Nível</th><th>Status</th><th></th>'
   +   '</tr></thead><tbody>'+rows+'</tbody></table></div>'
   +   '<div class="pager"><span>Mostrando 1–'+GM.materiais.length+' de '+GM.materiais.length+' materiais</span>'
   +     '<div class="pages"><button>‹</button><button class="active">1</button><button>2</button><button>3</button><button>›</button></div></div>'
