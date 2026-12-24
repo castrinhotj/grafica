@@ -727,7 +727,7 @@ async function gerarEtiquetasPDF(){
     doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(28,36,48);
     doc.text(nf(m.min), x+6, y+LH-9.5); doc.text(nf(m.rep), x+25, y+LH-9.5); doc.text(nf(m.max), x+43, y+LH-9.5);
     // QR
-    doc.addImage(qrs[i], 'PNG', x+LW-26, y+ (LH-6-24)/2, 24, 24);
+    doc.addImage(qrs[i], 'PNG', x+LW-26, y+ (LH-6-24)/2, 24, 24, undefined, 'FAST');
     doc.setFont('helvetica','normal'); doc.setFontSize(5.5); doc.setTextColor(140,146,154);
     doc.text('ficha do material', x+LW-26, y+LH-9, { maxWidth:24 });
   });
