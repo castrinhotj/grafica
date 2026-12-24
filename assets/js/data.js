@@ -58,6 +58,13 @@ GM.compras = {
   ],
 };
 
+GM.recebimentos = [
+  { pc:'PC-0198', forn:'Suzano S.A.',     mat:'Papel Couché 150g',  sol:'5.000 fl', rec:'3.000 fl', sit:'Parcialmente recebido', cls:'b-rep',  data:'24/12/2026', resp:'Rogério Dias', obs:'Saldo de 2.000 folhas em segunda remessa.' },
+  { pc:'PC-0195', forn:'Flint Group',     mat:'Tinta Offset Ciano', sol:'60 kg',    rec:'60 kg',    sit:'Recebido',               cls:'b-ok',   data:'22/12/2026', resp:'Rogério Dias', obs:'Conferido, sem divergências.' },
+  { pc:'PC-0194', forn:'Kodak',           mat:'Chapa CTP Térmica',  sol:'200 un',   rec:'200 un',   sit:'Recebido',               cls:'b-ok',   data:'20/12/2026', resp:'Marina Alves', obs:'—' },
+  { pc:'PC-0190', forn:'Avery Dennison',  mat:'Vinil Adesivo',      sol:'350 m²',   rec:'340 m²',   sit:'Divergência',            cls:'b-warn', data:'18/12/2026', resp:'Rogério Dias', obs:'10 m² a menos que o pedido — registrado para o fornecedor.' },
+];
+
 GM.atividades = [
   { ic:'in',  t:'Rogério Dias', d:'registrou entrada de 5.000 folhas · Papel Couché 150g', time:'há 12 min' },
   { ic:'ap',  t:'Fernanda Melo', d:'aprovou a compra PC-0201 (R$ 2.140)', time:'há 48 min' },

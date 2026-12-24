@@ -224,6 +224,43 @@ function abrirCompra(id, titulo, forn, valor, qtd, etapa){
   );
 }
 
+/* Ficha do fornecedor */
+function abrirFornecedor(cnpj){
+  var f = GM.fornecedores.filter(function(x){ return x.cnpj===cnpj; })[0]; if (!f) return;
+  var sit = f.situ==='Ativo' ? '<span class="badge b-ok">Ativo</span>' : '<span class="badge b-zero">Inativo</span>';
+  openModal(
+    mHead(f.nome, 'CNPJ ' + f.cnpj + ' · ' + f.uf)
+    + '<div class="m-body"><div style="margin-bottom:16px">'+sit+' <span class="badge b-neutral plain">'+f.cat+'</span></div>'
+    + '<div class="dl">'
+    +   di('Categoria', f.cat) + di('UF', f.uf)
+    +   di('Condições de pagamento', f.cond) + di('Prazo médio de entrega', f.prazo)
+    +   di('Compras no histórico', '<span style="color:var(--brand-700)">'+f.compras+' pedidos</span>') + di('Situação', f.situ)
+    + '</div><p class="help" style="margin-top:14px">No sistema final: anexos, propostas e histórico completo de compras por fornecedor.</p></div>'
+    + '<div class="m-foot"><button class="btn btn-outline btn-sm" onclick="closeModal()">Fechar</button>'
+    +   '<button class="btn btn-outline btn-sm">'+svg(I.edit,15)+' Editar</button>'
+    +   '<a class="btn btn-primary btn-sm" href="#/compras" onclick="closeModal()">Ver compras</a></div>'
+  );
+}
+
+/* Ficha do recebimento */
+function abrirRecebimento(pc){
+  var r = GM.recebimentos.filter(function(x){ return x.pc===pc; })[0]; if (!r) return;
+  var divergencia = r.sit==='Divergência' || r.sol!==r.rec;
+  openModal(
+    mHead('Recebimento ' + r.pc, r.mat + ' · ' + r.forn)
+    + '<div class="m-body"><div style="margin-bottom:16px"><span class="badge '+r.cls+'">'+r.sit+'</span>'
+    +   (divergencia ? ' <span class="badge b-warn">Confira quantidade</span>' : '') + '</div>'
+    + '<div class="dl">'
+    +   di('Pedido', r.pc) + di('Fornecedor', r.forn)
+    +   di('Qtd. solicitada', r.sol) + di('Qtd. recebida', '<span style="color:'+(divergencia?'var(--warn)':'var(--brand-700)')+'">'+r.rec+'</span>')
+    +   di('Data do recebimento', r.data) + di('Conferido por', r.resp)
+    +   di('Observações', r.obs, true)
+    + '</div><p class="help" style="margin-top:14px">Recebimentos parciais mantêm o pedido aberto até a conclusão. Divergências ficam na auditoria.</p></div>'
+    + '<div class="m-foot"><button class="btn btn-outline btn-sm" onclick="closeModal()">Fechar</button>'
+    +   '<button class="btn btn-primary btn-sm" onclick="closeModal()">'+svg(I.check,15)+' Dar entrada no estoque</button></div>'
+  );
+}
+
 /* ============================================================
    VIEW: Dashboard
    ============================================================ */
@@ -455,20 +492,21 @@ function viewRecebimento(){
   + '<div class="page-head"><div><h2>Recebimento de materiais</h2><p>Conferência de pedidos e entrada automática no estoque</p></div>'
   +   '<div class="toolbar"><button class="btn btn-primary btn-sm">'+svg(I.plus,16)+' Registrar recebimento</button></div></div>'
 
-  + '<div class="card"><div class="table-wrap"><table class="tbl"><thead><tr>'
-  +   '<th>Pedido</th><th>Fornecedor</th><th>Material</th><th>Solicitado</th><th>Recebido</th><th>Situação</th><th>Data</th><th></th></tr></thead><tbody>'
-  +   recebRow('PC-0198','Suzano S.A.','Papel Couché 150g','5.000 fl','3.000 fl','Parcialmente recebido','b-rep','24/12/2026')
-  +   recebRow('PC-0195','Flint Group','Tinta Offset Ciano','60 kg','60 kg','Recebido','b-ok','22/12/2026')
-  +   recebRow('PC-0194','Kodak','Chapa CTP Térmica','200 un','200 un','Recebido','b-ok','20/12/2026')
-  +   recebRow('PC-0190','Avery Dennison','Vinil Adesivo','350 m²','340 m²','Divergência','b-warn','18/12/2026')
+  + '<div class="card"><div class="table-wrap"><table class="tbl tbl-cards"><thead><tr>'
+  +   '<th>Material</th><th>Pedido</th><th>Fornecedor</th><th>Solicitado</th><th>Recebido</th><th>Situação</th><th>Data</th><th></th></tr></thead><tbody>'
+  +   GM.recebimentos.map(recebRow).join('')
   +   '</tbody></table></div></div>'
 
   + '<p class="help" style="margin-top:14px">💡 Recebimentos parciais mantêm o pedido aberto até a conclusão ou o cancelamento formal do saldo. Divergências ficam registradas na auditoria.</p>';
 }
-function recebRow(pc,forn,mat,sol,rec,sit,cls,data){
-  return '<tr><td class="cell-mono cell-strong">'+pc+'</td><td>'+forn+'</td><td class="cell-strong">'+mat+'</td>'
-    + '<td class="cell-mono">'+sol+'</td><td class="cell-mono">'+rec+'</td><td><span class="badge '+cls+'">'+sit+'</span></td>'
-    + '<td class="cell-mute">'+data+'</td><td><button class="btn btn-ghost btn-icon btn-sm">'+svg(I.eye,16)+'</button></td></tr>';
+function recebRow(r){
+  return '<tr class="clickable" onclick="abrirRecebimento(\''+r.pc+'\')">'
+    + '<td><div class="cell-strong">'+r.mat+'</div><div class="cell-mute" style="font-size:12px">'+r.pc+'</div></td>'
+    + '<td data-label="Pedido" class="cell-mono hide-phone">'+r.pc+'</td><td data-label="Fornecedor">'+r.forn+'</td>'
+    + '<td data-label="Solicitado" class="cell-mono hide-phone">'+r.sol+'</td><td data-label="Recebido" class="cell-mono">'+r.rec+'</td>'
+    + '<td data-label="Situação"><span class="badge '+r.cls+'">'+r.sit+'</span></td>'
+    + '<td data-label="Data" class="cell-mute">'+r.data+'</td>'
+    + '<td data-label=""><button class="btn btn-ghost btn-icon btn-sm">'+svg(I.eye,16)+'</button></td></tr>';
 }
 
 /* ============================================================
@@ -477,15 +515,15 @@ function recebRow(pc,forn,mat,sol,rec,sit,cls,data){
 function viewFornecedores(){
   var rows = GM.fornecedores.map(function(f){
     var sit = f.situ==='Ativo' ? '<span class="badge b-ok">Ativo</span>' : '<span class="badge b-zero">Inativo</span>';
-    return '<tr><td><div class="cell-strong">'+f.nome+'</div><div class="cell-mute" style="font-size:12px">'+f.cnpj+' · '+f.uf+'</div></td>'
-      + '<td><span class="badge b-neutral plain">'+f.cat+'</span></td><td>'+f.cond+'</td><td class="cell-mute">'+f.prazo+'</td>'
-      + '<td class="cell-mono cell-strong">'+f.compras+'</td><td>'+sit+'</td>'
-      + '<td><button class="btn btn-ghost btn-icon btn-sm">'+svg(I.eye,16)+'</button> <button class="btn btn-ghost btn-icon btn-sm">'+svg(I.edit,16)+'</button></td></tr>';
+    return '<tr class="clickable" onclick="abrirFornecedor(\''+f.cnpj+'\')"><td><div class="cell-strong">'+f.nome+'</div><div class="cell-mute" style="font-size:12px">'+f.cnpj+' · '+f.uf+'</div></td>'
+      + '<td data-label="Categoria"><span class="badge b-neutral plain">'+f.cat+'</span></td><td data-label="Pagamento">'+f.cond+'</td><td data-label="Prazo médio" class="cell-mute hide-phone">'+f.prazo+'</td>'
+      + '<td data-label="Compras" class="cell-mono cell-strong">'+f.compras+'</td><td data-label="Situação">'+sit+'</td>'
+      + '<td data-label=""><button class="btn btn-ghost btn-icon btn-sm">'+svg(I.eye,16)+'</button> <button class="btn btn-ghost btn-icon btn-sm">'+svg(I.edit,16)+'</button></td></tr>';
   }).join('');
   return ''
   + '<div class="page-head"><div><h2>Fornecedores</h2><p>Cadastro, condições comerciais e histórico de compras</p></div>'
   +   '<div class="toolbar"><button class="btn btn-outline btn-sm">'+svg(I.down,16)+' Exportar</button><button class="btn btn-primary btn-sm">'+svg(I.plus,16)+' Novo fornecedor</button></div></div>'
-  + '<div class="card"><div class="table-wrap"><table class="tbl"><thead><tr>'
+  + '<div class="card"><div class="table-wrap"><table class="tbl tbl-cards"><thead><tr>'
   +   '<th>Fornecedor</th><th>Categoria</th><th>Pagamento</th><th>Prazo médio</th><th>Compras</th><th>Situação</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
 }
 
