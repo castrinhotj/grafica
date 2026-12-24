@@ -363,15 +363,62 @@ textarea.input { height: auto; padding: 12px 14px; min-height: 92px; resize: ver
 .backdrop { position: fixed; inset: 0; background: rgba(10,12,16,.45); z-index: 60; display: none; }
 .backdrop.show { display: block; }
 
+/* ---- Cards/linhas clicáveis ---- */
+a.kpi { color: inherit; }
+.kpi.clickable { cursor: pointer; transition: transform .12s, box-shadow .12s, border-color .12s; }
+.kpi.clickable:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); border-color: var(--brand); }
+.kpi .go { position: absolute; top: 14px; right: 14px; color: var(--text-mute); opacity: 0; transition: opacity .12s, transform .12s; }
+.kpi.clickable:hover .go { opacity: 1; transform: translateX(2px); color: var(--brand); }
+.kan-card.clickable { cursor: pointer; transition: transform .1s, box-shadow .12s; }
+.kan-card.clickable:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.rep-card.clickable { cursor: pointer; }
+table.tbl tbody tr.clickable { cursor: pointer; }
+
+/* ---- Modal de detalhe ---- */
+.modal-wrap { position: fixed; inset: 0; z-index: 80; display: none; align-items: flex-start; justify-content: center; padding: 40px 16px; overflow-y: auto; }
+.modal-wrap.show { display: flex; }
+.modal-wrap .ov { position: fixed; inset: 0; background: rgba(10,12,16,.5); }
+.modal {
+  position: relative; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; box-shadow: var(--shadow-lg); width: 100%; max-width: 540px;
+  animation: pop .16s ease; z-index: 1;
+}
+@keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+.modal .m-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 20px 22px 14px; border-bottom: 1px solid var(--border); }
+.modal .m-head h3 { font-size: 17px; font-weight: 800; }
+.modal .m-head p { color: var(--text-soft); font-size: 13px; margin-top: 3px; }
+.modal .m-close { border: none; background: var(--surface-2); color: var(--text-soft); width: 34px; height: 34px; border-radius: 9px; flex: none; display: flex; align-items: center; justify-content: center; }
+.modal .m-close:hover { background: var(--border); color: var(--text); }
+.modal .m-body { padding: 18px 22px; }
+.modal .m-foot { padding: 14px 22px 20px; display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+.dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; }
+.dl .di { min-width: 0; }
+.dl .di.full { grid-column: 1 / -1; }
+.dl .di label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-mute); font-weight: 700; margin-bottom: 3px; }
+.dl .di b { font-weight: 600; font-size: 14px; }
+.timeline { display: flex; flex-direction: column; gap: 0; margin-top: 4px; }
+.tl-item { display: flex; gap: 12px; padding-bottom: 16px; position: relative; }
+.tl-item::before { content: ""; position: absolute; left: 8px; top: 20px; bottom: -2px; width: 2px; background: var(--border); }
+.tl-item:last-child::before { display: none; }
+.tl-dot { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--border); background: var(--surface); flex: none; margin-top: 2px; z-index: 1; }
+.tl-item.done .tl-dot { border-color: var(--brand); background: var(--brand); }
+.tl-item.cur .tl-dot { border-color: var(--brand); background: var(--surface); box-shadow: 0 0 0 3px var(--brand-050); }
+.tl-item .tl-b b { font-size: 13.5px; font-weight: 600; }
+.tl-item .tl-b span { font-size: 12px; color: var(--text-soft); }
+@media (max-width: 560px) { .dl { grid-template-columns: 1fr; } }
+
 /* ============================================================
    Responsivo
    ============================================================ */
 @media (max-width: 1100px) {
-  .cols-4 { grid-template-columns: repeat(2, 1fr); }
   .cols-6 { grid-template-columns: repeat(3, 1fr); }
   .cols-3 { grid-template-columns: 1fr; }
   .span-2 { grid-column: span 1; }
   .form-grid { grid-template-columns: 1fr; }
+}
+/* Tablet: KPIs aproveitam a largura (4 colunas) */
+@media (min-width: 701px) and (max-width: 1100px) {
+  .cols-4 { grid-template-columns: repeat(4, 1fr); }
 }
 @media (max-width: 900px) {
   .login-wrap { grid-template-columns: 1fr; }
@@ -387,14 +434,22 @@ textarea.input { height: auto; padding: 12px 14px; min-height: 92px; resize: ver
   .search-box input { width: 150px; }
 }
 @media (max-width: 640px) {
-  .cols-4, .cols-6, .cols-2 { grid-template-columns: 1fr; }
-  .content { padding: 16px; }
+  .cols-6, .cols-2 { grid-template-columns: 1fr; }
+  .content { padding: 14px; }
   .search-box { display: none; }
   .login-main { padding: 24px; }
   .login-aside { padding: 36px; }
   .page-head h2 { font-size: 20px; }
   .toolbar { width: 100%; }
   .toolbar .btn { flex: 1; }
+}
+/* Celular: KPIs em 2 colunas (em vez de 1) */
+@media (max-width: 700px) {
+  .cols-4 { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .kpi { padding: 14px; }
+  .kpi .kpi-val { font-size: 22px; }
+  .kpi .kpi-ic { width: 36px; height: 36px; margin-bottom: 10px; }
+  .kpi .go { display: none; }
 }
 
 /* ---- Tabelas viram cartões empilhados no celular ---- */

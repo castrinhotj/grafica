@@ -100,6 +100,7 @@ function router(){
   var route = ROUTES[key] || ROUTES.dashboard;
   var navKey = (key === 'nova-sol') ? 'solicitacoes' : key;
 
+  if (typeof closeModal === 'function') closeModal();
   buildNav(navKey);
   document.getElementById('pageTitle').textContent = route.title;
   document.getElementById('crumb').textContent = route.crumb;
@@ -142,6 +143,88 @@ function priBadge(p){
 }
 
 /* ============================================================
+   Modal de detalhe ("direcionar para a informação")
+   ============================================================ */
+function ensureModal(){
+  if (document.getElementById('modalWrap')) return;
+  var w = document.createElement('div');
+  w.className = 'modal-wrap'; w.id = 'modalWrap';
+  w.innerHTML = '<div class="ov" onclick="closeModal()"></div><div class="modal" id="modalCard"></div>';
+  document.body.appendChild(w);
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeModal(); });
+}
+function openModal(html){ ensureModal(); document.getElementById('modalCard').innerHTML = html; document.getElementById('modalWrap').classList.add('show'); }
+function closeModal(){ var w = document.getElementById('modalWrap'); if (w) w.classList.remove('show'); }
+function mHead(title, sub){
+  return '<div class="m-head"><div><h3>'+title+'</h3><p>'+sub+'</p></div>'
+    + '<button class="m-close" onclick="closeModal()" aria-label="Fechar">'
+    + '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>';
+}
+function di(label, val, full){ return '<div class="di'+(full?' full':'')+'"><label>'+label+'</label><b>'+val+'</b></div>'; }
+
+/* Ficha do material */
+function abrirMaterial(cod){
+  var m = GM.materiais.filter(function(x){ return x.cod===cod; })[0]; if (!m) return;
+  var d = disp(m), st = statusEstoque(m), pdr = m.rep;
+  openModal(
+    mHead(m.nome, m.cod + ' · ' + m.cat + ' · Setor ' + m.setor)
+    + '<div class="m-body">'
+    + '<div style="margin-bottom:16px"><span class="badge '+st.cls+'">'+st.txt+'</span> '
+    +   (d<=pdr ? '<span class="badge b-warn">Abaixo do ponto de reposição</span>' : '') + '</div>'
+    + '<div class="dl">'
+    +   di('Saldo físico', nf(m.fisico)+' '+m.un) + di('Reservado', nf(m.reserv)+' '+m.un)
+    +   di('Disponível', '<span style="color:var(--brand-700)">'+nf(d)+' '+m.un+'</span>') + di('Estoque mínimo', nf(m.min)+' '+m.un)
+    +   di('Ponto de reposição', nf(m.rep)+' '+m.un) + di('Estoque máximo', nf(m.max)+' '+m.un)
+    +   di('Fornecedor preferencial', m.forn) + di('Localização', 'Prateleira '+m.loc)
+    + '</div>'
+    + '<p class="help" style="margin-top:14px">Ponto de reposição = consumo médio × prazo de entrega + reserva de segurança.</p>'
+    + '</div>'
+    + '<div class="m-foot"><button class="btn btn-outline btn-sm" onclick="closeModal()">Fechar</button>'
+    +   '<button class="btn btn-outline btn-sm">'+svg(I.edit,15)+' Editar</button>'
+    +   '<a class="btn btn-primary btn-sm" href="#/nova-sol" onclick="closeModal()">'+svg(I.cart,15)+' Solicitar reposição</a></div>'
+  );
+}
+
+/* Ficha da solicitação (com linha do tempo) */
+function abrirSolicitacao(id){
+  var s = GM.solicitacoes.filter(function(x){ return x.id===id; })[0]; if (!s) return;
+  var fluxo = ['Aguardando validação','Em análise','Aprovada','Em cotação','Pedido realizado','Recebido'];
+  var atual = fluxo.indexOf(s.status); if (atual < 0) atual = (s.status==='Reprovada'?1:0);
+  var tl = fluxo.map(function(f,i){
+    var cls = i<atual ? 'done' : (i===atual ? 'cur' : '');
+    var sub = i<atual ? 'concluído' : (i===atual ? (s.status==='Reprovada'?'reprovada':'etapa atual') : 'pendente');
+    return '<div class="tl-item '+cls+'"><div class="tl-dot"></div><div class="tl-b"><b>'+f+'</b><br><span>'+sub+'</span></div></div>';
+  }).join('');
+  openModal(
+    mHead('Solicitação '+s.id, s.itens + ' · ' + s.qtd)
+    + '<div class="m-body">'
+    + '<div style="margin-bottom:16px">'+statusBadge(s.status)+' '+priBadge(s.pri)+'</div>'
+    + '<div class="dl" style="margin-bottom:18px">'
+    +   di('Setor', s.setor) + di('Solicitante', s.solic) + di('Data', s.data) + di('Itens', s.qtd)
+    + '</div>'
+    + '<label style="display:block;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--text-mute);font-weight:700;margin-bottom:10px">Andamento</label>'
+    + '<div class="timeline">'+tl+'</div>'
+    + '</div>'
+    + '<div class="m-foot"><button class="btn btn-outline btn-sm" onclick="closeModal()">Fechar</button>'
+    +   '<a class="btn btn-primary btn-sm" href="#/compras" onclick="closeModal()">Ver na central de compras</a></div>'
+  );
+}
+
+/* Detalhe do card de compra (kanban) */
+function abrirCompra(id, titulo, forn, valor, qtd, etapa){
+  openModal(
+    mHead(titulo, id + ' · ' + etapa)
+    + '<div class="m-body"><div class="dl">'
+    +   di('Identificador', id) + di('Etapa', etapa)
+    +   di('Quantidade', qtd) + di('Fornecedor / origem', forn)
+    +   di('Valor', valor==='—' ? 'a cotar' : valor, true)
+    + '</div><p class="help" style="margin-top:14px">No sistema final, aqui ficam cotações, anexos, aprovações por alçada e o pedido em PDF.</p></div>'
+    + '<div class="m-foot"><button class="btn btn-outline btn-sm" onclick="closeModal()">Fechar</button>'
+    +   '<a class="btn btn-primary btn-sm" href="#/compras" onclick="closeModal()">Abrir no fluxo</a></div>'
+  );
+}
+
+/* ============================================================
    VIEW: Dashboard
    ============================================================ */
 function viewDashboard(){
@@ -149,19 +232,20 @@ function viewDashboard(){
   var zeroCount = GM.materiais.filter(function(m){ return disp(m)<=0; }).length;
 
   var kpis = [
-    { ic:I.box,   c:'g', val:GM.materiais.length, label:'Materiais cadastrados', d:'up', dv:'+4 no mês' },
-    { ic:I.check, c:'g', val:GM.materiais.length-zeroCount, label:'Materiais disponíveis' },
-    { ic:I.alert, c:'y', val:repoCount, label:'Abaixo do ponto de reposição', d:'down', dv:'atenção' },
-    { ic:I.alert, c:'r', val:zeroCount, label:'Estoque zerado' },
-    { ic:I.inbox, c:'b', val:7, label:'Solicitações pendentes' },
-    { ic:I.cart,  c:'y', val:3, label:'Compras aguardando aprovação' },
-    { ic:I.truck, c:'b', val:5, label:'Pedidos em andamento' },
-    { ic:I.money, c:'g', val:'R$ 44 mil', label:'Compras no mês' },
+    { ic:I.box,   c:'g', val:GM.materiais.length, label:'Materiais cadastrados', d:'up', dv:'+4 no mês', go:'estoque' },
+    { ic:I.check, c:'g', val:GM.materiais.length-zeroCount, label:'Materiais disponíveis', go:'estoque' },
+    { ic:I.alert, c:'y', val:repoCount, label:'Abaixo do ponto de reposição', d:'down', dv:'atenção', go:'estoque' },
+    { ic:I.alert, c:'r', val:zeroCount, label:'Estoque zerado', go:'estoque' },
+    { ic:I.inbox, c:'b', val:7, label:'Solicitações pendentes', go:'solicitacoes' },
+    { ic:I.cart,  c:'y', val:3, label:'Compras aguardando aprovação', go:'compras' },
+    { ic:I.truck, c:'b', val:5, label:'Pedidos em andamento', go:'compras' },
+    { ic:I.money, c:'g', val:'R$ 44 mil', label:'Compras no mês', go:'relatorios' },
   ];
 
+  var arrow = '<span class="go">'+svg('<path d="M5 12h14M13 6l6 6-6 6"/>',16)+'</span>';
   var kpiHtml = kpis.map(function(k){
     var delta = k.d ? '<div class="kpi-delta '+k.d+'">'+(k.d==='up'?'▲':'▼')+' '+k.dv+'</div>' : '';
-    return '<div class="kpi"><div class="kpi-ic '+k.c+'">'+svg(k.ic,20)+'</div><div class="kpi-val">'+k.val+'</div><div class="kpi-label">'+k.label+'</div>'+delta+'</div>';
+    return '<a class="kpi clickable" href="#/'+k.go+'">'+arrow+'<div class="kpi-ic '+k.c+'">'+svg(k.ic,20)+'</div><div class="kpi-val">'+k.val+'</div><div class="kpi-label">'+k.label+'</div>'+delta+'</a>';
   }).join('');
 
   var atos = GM.atividades.map(function(a){
@@ -225,7 +309,7 @@ function initDashCharts(){
 function viewEstoque(){
   var rows = GM.materiais.map(function(m){
     var st = statusEstoque(m), d = disp(m), pct = Math.min(100, Math.round(d / m.max * 100));
-    return '<tr>'
+    return '<tr class="clickable" onclick="abrirMaterial(\''+m.cod+'\')">'
       + '<td><div class="mat-cell"><div class="mat-thumb">'+svg(I.box,16)+'</div><div><div class="cell-strong">'+m.nome+'</div><div class="cell-mute" style="font-size:12px">'+m.cod+' · '+m.cat+'</div></div></div></td>'
       + '<td data-label="Setor"><span class="badge b-neutral plain">'+m.setor+'</span></td>'
       + '<td data-label="Físico" class="cell-mono">'+nf(m.fisico)+' <span class="cell-mute">'+m.un+'</span></td>'
@@ -262,7 +346,7 @@ function viewEstoque(){
    ============================================================ */
 function viewSolicitacoes(){
   var rows = GM.solicitacoes.map(function(s){
-    return '<tr>'
+    return '<tr class="clickable" onclick="abrirSolicitacao(\''+s.id+'\')">'
       + '<td><div class="cell-strong">'+s.itens+'</div><div class="cell-mute" style="font-size:12px">'+s.id+' · '+s.qtd+'</div></td>'
       + '<td data-label="Setor"><span class="badge b-neutral plain">'+s.setor+'</span></td>'
       + '<td data-label="Solicitante">'+s.solic+'</td>'
@@ -341,7 +425,8 @@ function viewCompras(){
     var cards = GM.compras[col].map(function(c){
       var pcls = c.pri==='urg'?' pri-urg':(c.pri==='at'?' pri-at':'');
       var pri = c.pri==='urg'?'<span class="badge b-danger">Urgente</span>':(c.pri==='at'?'<span class="badge b-warn">Atenção</span>':'<span class="badge b-neutral plain">Normal</span>');
-      return '<div class="kan-card'+pcls+'"><div class="kc-top"><span class="kc-id">'+c.id+'</span>'+pri+'</div>'
+      var args = [c.id,c.t,c.m,c.v,c.q,col].map(function(x){ return "'"+String(x).replace(/'/g,"\\'")+"'"; }).join(',');
+      return '<div class="kan-card clickable'+pcls+'" onclick="abrirCompra('+args+')"><div class="kc-top"><span class="kc-id">'+c.id+'</span>'+pri+'</div>'
         + '<div class="kc-title">'+c.t+'</div><div class="cell-mute" style="font-size:12px">'+c.q+'</div>'
         + '<div class="kc-meta"><span>'+c.m+'</span><b>'+c.v+'</b></div></div>';
     }).join('');
