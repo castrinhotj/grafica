@@ -47,6 +47,7 @@ var ROUTES = {
   'nova-sol':   { title:'Nova solicitação',    crumb:'Solicitações',  render:viewNovaSolicitacao },
   compras:      { title:'Central de Compras',  crumb:'Operação',      render:viewCompras },
   recebimento:  { title:'Recebimento',         crumb:'Operação',      render:viewRecebimento },
+  etiquetas:    { title:'Etiquetas / QR',       crumb:'Operação',      render:viewEtiquetas, after:afterEtiquetas },
   fornecedores: { title:'Fornecedores',        crumb:'Cadastros',     render:viewFornecedores },
   relatorios:   { title:'Relatórios',          crumb:'Gestão',        render:viewRelatorios },
   config:       { title:'Configurações',       crumb:'Sistema',       render:viewConfig },
@@ -62,7 +63,7 @@ var NAV = [
   ]},
   { group:'Cadastros', items:[
     {k:'fornecedores', ic:I.users, t:'Fornecedores'},
-    {k:'etiquetas', ic:I.tag, t:'Etiquetas / QR', soon:true},
+    {k:'etiquetas', ic:I.tag, t:'Etiquetas / QR'},
   ]},
   { group:'Gestão',    items:[
     {k:'relatorios', ic:I.report, t:'Relatórios'},
@@ -108,6 +109,9 @@ function router(){
   window.__renderCurrent = route.render;
   document.getElementById('view').innerHTML = route.render();
   if (route.after) route.after();
+  // QR da etiqueta: abre a ficha do material ao escanear (#/estoque?mat=COD)
+  var q = hash.indexOf('?') >= 0 ? hash.slice(hash.indexOf('?')+1) : '';
+  if (key === 'estoque') { var mm = q.match(/mat=([^&]+)/); if (mm) setTimeout(function(){ abrirMaterial(decodeURIComponent(mm[1])); }, 60); }
   window.scrollTo(0,0);
   closeSidebar();
 }
@@ -636,6 +640,98 @@ function gerarExcel(key){
   var wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Relatório');
   XLSX.writeFile(wb, 'grafica-modelo_' + key + '.xlsx');
+}
+
+/* ============================================================
+   VIEW: Etiquetas de prateleira / QR Code
+   ============================================================ */
+function etqUrl(cod){ return location.origin + location.pathname + '#/estoque?mat=' + encodeURIComponent(cod); }
+
+function viewEtiquetas(){
+  var cards = GM.materiais.map(function(m){
+    return '<div class="etq-wrap">'
+      + '<input type="checkbox" class="etq-check" data-cod="'+m.cod+'" checked onchange="toggleEtq(this)">'
+      + '<div class="etq" id="etq-'+m.cod+'">'
+      +   '<div class="etq-main">'
+      +     '<div class="etq-brand">◖◗ <b>GRÁFICA MODELO</b></div>'
+      +     '<div class="etq-name">'+m.nome+'</div>'
+      +     '<div class="etq-code">'+m.cod+' · '+m.cat+'</div>'
+      +     '<div class="etq-spec">Unidade: '+m.un+' · Local: '+m.loc+'</div>'
+      +     '<div class="etq-vals"><div>Estoque mín.<b>'+nf(m.min)+'</b></div><div>Ponto rep.<b>'+nf(m.rep)+'</b></div><div>Estoque máx.<b>'+nf(m.max)+'</b></div></div>'
+      +   '</div>'
+      +   '<div class="etq-qr" data-qr="'+etqUrl(m.cod)+'"><span class="ld">QR…</span></div>'
+      + '</div></div>';
+  }).join('');
+
+  return ''
+  + '<div class="page-head"><div><h2>Etiquetas de prateleira / QR</h2><p>Selecione os materiais e gere um PDF pronto para impressão. Escanear o QR abre a ficha do material.</p></div>'
+  +   '<div class="toolbar"><button class="btn btn-outline btn-sm" onclick="toggleAllEtq()">Marcar / desmarcar todas</button>'
+  +   '<button class="btn btn-primary btn-sm" onclick="gerarEtiquetasPDF()">'+svg(I.print,16)+' Gerar etiquetas (PDF)</button></div></div>'
+  + '<div class="card" style="margin-bottom:16px"><div class="card-pad" style="display:flex;gap:10px;align-items:center;color:var(--text-soft);font-size:13px">'
+  +   svg(I.tag,18)+' Cada etiqueta traz nome, código, especificação, unidade, estoque mínimo, ponto de reposição, estoque máximo e QR Code. Impressão em 2 colunas (10 por folha A4).</div></div>'
+  + '<div class="etq-grid">'+cards+'</div>';
+}
+
+function afterEtiquetas(){
+  if (!window.QRCode) return;
+  [].slice.call(document.querySelectorAll('.etq-qr[data-qr]')).forEach(function(el){
+    window.QRCode.toDataURL(el.getAttribute('data-qr'), { margin:1, width:120 }).then(function(url){
+      el.innerHTML = '<img src="'+url+'" alt="QR">';
+    }).catch(function(){ el.innerHTML = '<span class="ld">erro</span>'; });
+  });
+}
+
+function toggleEtq(cb){ var e = document.getElementById('etq-'+cb.getAttribute('data-cod')); if (e) e.classList.toggle('off', !cb.checked); }
+function toggleAllEtq(){
+  var cbs = [].slice.call(document.querySelectorAll('.etq-check'));
+  var allOn = cbs.every(function(c){ return c.checked; });
+  cbs.forEach(function(c){ c.checked = !allOn; toggleEtq(c); });
+}
+
+async function gerarEtiquetasPDF(){
+  if (!window.jspdf || !window.QRCode) { alert('Gerador ainda carregando, tente de novo.'); return; }
+  var cods = [].slice.call(document.querySelectorAll('.etq-check:checked')).map(function(c){ return c.getAttribute('data-cod'); });
+  if (!cods.length) { alert('Selecione ao menos um material.'); return; }
+  var mats = cods.map(function(c){ return GM.materiais.filter(function(m){ return m.cod===c; })[0]; }).filter(Boolean);
+  // gera os QR (dataURL) em paralelo
+  var qrs = await Promise.all(mats.map(function(m){ return window.QRCode.toDataURL(etqUrl(m.cod), { margin:0, width:220 }); }));
+
+  var doc = new window.jspdf.jsPDF({ unit:'mm', format:'a4' });
+  var LW = 90, LH = 54, startX = 13, startY = 12, gapX = 6, perPage = 10;
+  mats.forEach(function(m, i){
+    var idx = i % perPage;
+    if (idx === 0 && i > 0) doc.addPage();
+    var col = idx % 2, row = Math.floor(idx / 2);
+    var x = startX + col * (LW + gapX), y = startY + row * LH;
+    // moldura
+    doc.setDrawColor(205,210,216); doc.setLineWidth(0.3); doc.roundedRect(x, y, LW, LH-6, 2.5, 2.5, 'S');
+    // marca
+    doc.setFillColor(118,184,42); doc.circle(x+6, y+7, 1.7, 'F');
+    doc.setFillColor(255,204,0); doc.circle(x+8.6, y+6, 1.1, 'F');
+    doc.setFillColor(227,6,19); doc.circle(x+8.2, y+8.3, 0.9, 'F');
+    doc.setFont('helvetica','bold'); doc.setFontSize(6.5); doc.setTextColor(90,96,104);
+    doc.text('GRÁFICA MODELO', x+12, y+7.5);
+    // nome
+    doc.setTextColor(28,36,48); doc.setFontSize(10);
+    var nome = doc.splitTextToSize(m.nome, LW-34);
+    doc.text(nome, x+6, y+14);
+    var yy = y + 14 + nome.length * 4.4;
+    // código + especificação
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(100,108,118);
+    doc.text(m.cod + '  ·  ' + m.cat, x+6, yy);
+    doc.text('Unidade: ' + m.un + '   Local: ' + m.loc, x+6, yy+4.5);
+    // valores
+    doc.setDrawColor(230,233,238); doc.line(x+6, y+LH-18, x+6+52, y+LH-18);
+    doc.setFontSize(6.5); doc.setTextColor(120,126,134);
+    doc.text('ESTOQUE MÍN.', x+6, y+LH-14); doc.text('PONTO REP.', x+25, y+LH-14); doc.text('ESTOQUE MÁX.', x+43, y+LH-14);
+    doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(28,36,48);
+    doc.text(nf(m.min), x+6, y+LH-9.5); doc.text(nf(m.rep), x+25, y+LH-9.5); doc.text(nf(m.max), x+43, y+LH-9.5);
+    // QR
+    doc.addImage(qrs[i], 'PNG', x+LW-26, y+ (LH-6-24)/2, 24, 24);
+    doc.setFont('helvetica','normal'); doc.setFontSize(5.5); doc.setTextColor(140,146,154);
+    doc.text('ficha do material', x+LW-26, y+LH-9, { maxWidth:24 });
+  });
+  doc.save('grafica-modelo_etiquetas.pdf');
 }
 
 /* ============================================================

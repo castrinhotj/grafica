@@ -355,6 +355,29 @@ textarea.input { height: auto; padding: 12px 14px; min-height: 92px; resize: ver
 [data-theme="dark"] .alert-banner { color: var(--yellow); }
 .alert-banner b { font-weight: 700; }
 
+/* ---- Etiquetas de prateleira / QR ---- */
+.etq-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+.etq-wrap { position: relative; }
+.etq-check { position: absolute; top: 12px; right: 12px; z-index: 2; width: 20px; height: 20px; cursor: pointer; }
+.etq {
+  background: #fff; color: #1c2430; border: 1px dashed #c7ccd4; border-radius: 10px;
+  padding: 14px 16px; display: flex; gap: 14px; align-items: center; min-height: 128px;
+}
+.etq.off { opacity: .45; }
+.etq .etq-main { flex: 1; min-width: 0; }
+.etq .etq-brand { display: flex; align-items: center; gap: 6px; font-size: 9px; font-weight: 800; letter-spacing: 1px; color: #76B82A; margin-bottom: 4px; }
+.etq .etq-brand b { color: #333; }
+.etq .etq-name { font-weight: 800; font-size: 14.5px; line-height: 1.2; }
+.etq .etq-code { font-size: 11.5px; color: #667; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.etq .etq-spec { font-size: 11px; color: #555; margin-top: 4px; }
+.etq .etq-vals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 8px; margin-top: 9px; }
+.etq .etq-vals div { font-size: 10px; color: #778; }
+.etq .etq-vals div b { display: block; font-size: 12.5px; color: #1c2430; }
+.etq .etq-qr { width: 92px; height: 92px; flex: none; border: 1px solid #eee; border-radius: 8px; background: #fafafa; display: flex; align-items: center; justify-content: center; }
+.etq .etq-qr img { width: 88px; height: 88px; }
+.etq .etq-qr .ld { font-size: 10px; color: #aab; }
+@media (max-width: 760px) { .etq-grid { grid-template-columns: 1fr; } }
+
 .empty-soon { text-align: center; padding: 70px 20px; color: var(--text-mute); }
 .empty-soon .big { width: 64px; height: 64px; border-radius: 18px; background: var(--surface-2); border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center; color: var(--text-soft); margin-bottom: 16px; }
 .empty-soon h3 { color: var(--text); font-size: 18px; }
