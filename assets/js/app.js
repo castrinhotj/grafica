@@ -530,29 +530,112 @@ function viewFornecedores(){
 /* ============================================================
    VIEW: Relatórios
    ============================================================ */
+var REPORTS = {
+  posicao: { t:'Posição atual do estoque', d:'Saldo físico, reservado e disponível de todos os materiais',
+    headers:['Código','Material','Setor','Físico','Reservado','Disponível','Status'],
+    rows:function(){ return GM.materiais.map(function(m){ return [m.cod,m.nome,m.setor,m.fisico,m.reserv,disp(m),statusEstoque(m).txt]; }); } },
+  movimentacoes: { t:'Histórico de movimentações', d:'Entradas, saídas, ajustes e reservas por período',
+    headers:['Data','Usuário','Tipo','Material','Quantidade'],
+    rows:function(){ return [
+      ['24/12/2026','Rogério Dias','Entrada','Papel Couché 150g','+3.000 Folha'],
+      ['24/12/2026','Marina Alves','Reserva','Tinta Offset Ciano','8 kg'],
+      ['23/12/2026','Tiago Castro','Ajuste','Papel Offset 90g','+120 Folha'],
+      ['22/12/2026','Rogério Dias','Saída','Chapa CTP Térmica','-40 un'],
+      ['20/12/2026','Carla Ferreira','Saída','Lona Fosca 440g','-30 m²'] ]; } },
+  reposicao: { t:'Abaixo do ponto de reposição', d:'Materiais que precisam de compra',
+    headers:['Código','Material','Disponível','Ponto de reposição','Status'],
+    rows:function(){ return GM.materiais.filter(function(m){ return disp(m)<=m.rep; }).map(function(m){ return [m.cod,m.nome,disp(m),m.rep,statusEstoque(m).txt]; }); } },
+  consumo: { t:'Consumo por período', d:'Entrada × saída mensal (milhares de un.)',
+    headers:['Mês','Entrada','Saída','Saldo'],
+    rows:function(){ return GM.charts.consumo.labels.map(function(l,i){ var e=GM.charts.consumo.entrada[i],s=GM.charts.consumo.saida[i]; return [l,e,s,e-s]; }); } },
+  compras: { t:'Compras realizadas', d:'Pedidos, valores e fornecedores',
+    headers:['Pedido','Material','Fornecedor','Quantidade','Valor','Data'],
+    rows:function(){ return [
+      ['PC-0198','Papel Couché 150g','Suzano S.A.','5.000 fl','R$ 9.450','24/12/2026'],
+      ['PC-0195','Tinta Offset Ciano','Flint Group','60 kg','R$ 5.280','22/12/2026'],
+      ['PC-0194','Chapa CTP Térmica','Kodak','200 un','R$ 3.800','20/12/2026'],
+      ['PC-0201','Tinta Solvente Magenta','Roland DG','10 L','R$ 2.140','em pedido'],
+      ['PC-0199','Lâmina de Corte','Summa','10 un','R$ 680','em pedido'] ]; } },
+  comprasForn: { t:'Compras por fornecedor', d:'Volume por parceiro',
+    headers:['Fornecedor','Categoria','UF','Pedidos no histórico','Situação'],
+    rows:function(){ return GM.fornecedores.map(function(f){ return [f.nome,f.cat,f.uf,f.compras,f.situ]; }); } },
+  solSetor: { t:'Solicitações por setor', d:'Demanda interna por área',
+    headers:['Setor','Solicitações','Urgentes'],
+    rows:function(){ var m={},u={}; GM.solicitacoes.forEach(function(s){ m[s.setor]=(m[s.setor]||0)+1; if(s.pri==='Urgente')u[s.setor]=(u[s.setor]||0)+1; });
+      return Object.keys(m).map(function(k){ return [k,m[k],u[k]||0]; }); } },
+  atrasadas: { t:'Compras atrasadas', d:'Pedidos com entrega fora do prazo',
+    headers:['Pedido','Fornecedor','Material','Prazo previsto','Atraso'],
+    rows:function(){ return [
+      ['PC-0190','Avery Dennison','Vinil Adesivo','16/12/2026','8 dias'],
+      ['PC-0188','Ritrama do Brasil','Lona Fosca 440g','19/12/2026','5 dias'] ]; } },
+  semMov: { t:'Materiais sem movimentação', d:'Itens parados em estoque',
+    headers:['Código','Material','Última saída','Dias parado'],
+    rows:function(){ return [
+      ['MAT-0120','Fita Hot Stamping Ouro','18/10/2026','67 dias'],
+      ['MAT-0105','Lâmina de Corte Plotter','02/11/2026','52 dias'] ]; } },
+  inventario: { t:'Inventário e divergências', d:'Comparativo físico × sistema',
+    headers:['Código','Material','Sistema','Contado','Divergência'],
+    rows:function(){ return [
+      ['MAT-0031','Lona Fosca 440g',95,93,'-2 m²'],
+      ['MAT-0092','Tinta Solvente Magenta',6,6,'0'],
+      ['MAT-0058','Chapa CTP Térmica',210,208,'-2 un'] ]; } },
+  gastos: { t:'Gastos por categoria', d:'Distribuição do investimento',
+    headers:['Categoria','Participação','Valor estimado'],
+    rows:function(){ return GM.charts.gastosCat.labels.map(function(l,i){ var p=GM.charts.gastosCat.valores[i]; return [l,p+'%','R$ '+nf(Math.round(p/100*44000))]; }); } },
+  solPend: { t:'Solicitações pendentes', d:'Fila de validação e cotação',
+    headers:['Nº','Itens','Setor','Prioridade','Status'],
+    rows:function(){ return GM.solicitacoes.filter(function(s){ return ['Aguardando validação','Em análise','Em cotação','Aguardando compra'].indexOf(s.status)>=0; }).map(function(s){ return [s.id,s.itens,s.setor,s.pri,s.status]; }); } },
+};
+
 function viewRelatorios(){
-  var reps = [
-    ['Posição atual do estoque','Saldo físico, reservado e disponível de todos os materiais'],
-    ['Histórico de movimentações','Entradas, saídas, ajustes e reservas por período'],
-    ['Abaixo do ponto de reposição','Materiais que precisam de compra'],
-    ['Consumo por período','Consumo por material, setor e categoria'],
-    ['Compras realizadas','Pedidos, valores e fornecedores'],
-    ['Compras por fornecedor','Volume e valor por parceiro'],
-    ['Solicitações por setor','Demanda interna por área'],
-    ['Compras atrasadas','Pedidos com entrega fora do prazo'],
-    ['Materiais sem movimentação','Itens parados em estoque'],
-    ['Inventário e divergências','Comparativo físico × sistema'],
-    ['Gastos por categoria','Distribuição do investimento'],
-    ['Solicitações pendentes','Fila de validação e cotação'],
-  ];
-  var cards = reps.map(function(r){
-    return '<div class="card"><div class="card-pad rep-card"><div class="ri">'+svg(I.report,20)+'</div><div style="flex:1"><b>'+r[0]+'</b><p>'+r[1]+'</p>'
-      + '<div class="acts"><button class="btn btn-outline btn-sm">'+svg(I.print,15)+' PDF</button><button class="btn btn-outline btn-sm">'+svg(I.down,15)+' Excel</button></div></div></div></div>';
+  var cards = Object.keys(REPORTS).map(function(k){
+    var r = REPORTS[k];
+    return '<div class="card"><div class="card-pad rep-card"><div class="ri">'+svg(I.report,20)+'</div><div style="flex:1"><b>'+r.t+'</b><p>'+r.d+'</p>'
+      + '<div class="acts"><button class="btn btn-outline btn-sm" onclick="gerarPDF(\''+k+'\')">'+svg(I.print,15)+' PDF</button>'
+      + '<button class="btn btn-outline btn-sm" onclick="gerarExcel(\''+k+'\')">'+svg(I.down,15)+' Excel</button></div></div></div></div>';
   }).join('');
   return ''
-  + '<div class="page-head"><div><h2>Relatórios e indicadores</h2><p>Filtros por período, setor, material, fornecedor e responsável</p></div>'
+  + '<div class="page-head"><div><h2>Relatórios e indicadores</h2><p>Clique em PDF ou Excel para baixar · dados ilustrativos (preview)</p></div>'
   +   '<div class="toolbar"><button class="btn btn-outline btn-sm">'+svg(I.filter,16)+' Período: Dezembro/2026</button></div></div>'
   + '<div class="grid cols-3">'+cards+'</div>';
+}
+
+/* ---- Geradores de arquivo (client-side) ---- */
+function gerarPDF(key){
+  var r = REPORTS[key]; if (!r) return;
+  if (!window.jspdf || !window.jspdf.jsPDF) { alert('Gerador de PDF ainda carregando, tente de novo.'); return; }
+  var doc = new window.jspdf.jsPDF({ orientation: r.headers.length > 6 ? 'landscape' : 'portrait', unit:'mm' });
+  var W = doc.internal.pageSize.getWidth();
+  doc.setFillColor(22,26,31); doc.rect(0,0,W,20,'F');
+  // marca
+  doc.setFillColor(118,184,42); doc.circle(15,10,3,'F');
+  doc.setFillColor(255,204,0); doc.circle(19,8.5,2,'F');
+  doc.setFillColor(227,6,19); doc.circle(18.5,12,1.6,'F');
+  doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.text('GRÁFICA MODELO', 25, 11);
+  doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(190,195,200); doc.text('Sistema de Gestão · Relatório', 25, 15.5);
+  doc.setTextColor(28,36,48); doc.setFont('helvetica','bold'); doc.setFontSize(15); doc.text(r.t, 14, 32);
+  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(120,128,138);
+  doc.text('Emitido em 24/12/2026 · Teófilo Otoni/MG · dados ilustrativos (preview)', 14, 38);
+  doc.autoTable({
+    startY: 43, head:[r.headers], body: r.rows().map(function(row){ return row.map(String); }),
+    styles:{ fontSize:8, cellPadding:2.5 }, headStyles:{ fillColor:[118,184,42], textColor:255, fontStyle:'bold' },
+    alternateRowStyles:{ fillColor:[245,247,249] }, margin:{ left:14, right:14 }
+  });
+  var y = doc.lastAutoTable.finalY || 43;
+  doc.setFontSize(8); doc.setTextColor(150,155,162);
+  doc.text('Gráfica Modelo LTDA — relatório gerado pelo sistema de gestão (preview).', 14, Math.min(y+10, doc.internal.pageSize.getHeight()-8));
+  doc.save('grafica-modelo_' + key + '.pdf');
+}
+
+function gerarExcel(key){
+  var r = REPORTS[key]; if (!r) return;
+  if (!window.XLSX) { alert('Gerador de Excel ainda carregando, tente de novo.'); return; }
+  var aoa = [[r.t], ['Gráfica Modelo · emitido em 24/12/2026 · dados ilustrativos'], [], r.headers].concat(r.rows());
+  var ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = r.headers.map(function(h){ return { wch: Math.max(12, h.length + 4) }; });
+  var wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Relatório');
+  XLSX.writeFile(wb, 'grafica-modelo_' + key + '.xlsx');
 }
 
 /* ============================================================
