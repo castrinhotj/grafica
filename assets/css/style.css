@@ -392,4 +392,38 @@ textarea.input { height: auto; padding: 12px 14px; min-height: 92px; resize: ver
   .search-box { display: none; }
   .login-main { padding: 24px; }
   .login-aside { padding: 36px; }
+  .page-head h2 { font-size: 20px; }
+  .toolbar { width: 100%; }
+  .toolbar .btn { flex: 1; }
+}
+
+/* ---- Tabelas viram cartões empilhados no celular ---- */
+@media (max-width: 560px) {
+  table.tbl-cards, table.tbl-cards thead, table.tbl-cards tbody,
+  table.tbl-cards tr, table.tbl-cards td { display: block; width: 100%; }
+  table.tbl-cards thead { position: absolute; left: -9999px; }
+  table.tbl-cards tr {
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    margin: 0 14px 12px; padding: 4px 2px; background: var(--surface);
+  }
+  table.tbl-cards tbody tr:hover { background: var(--surface); }
+  table.tbl-cards td {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 9px 14px; border: none; text-align: right;
+  }
+  table.tbl-cards td::before {
+    content: attr(data-label); text-align: left; flex: none;
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: .5px;
+    color: var(--text-mute); font-weight: 700;
+  }
+  table.tbl-cards td:first-child {
+    display: block; padding: 12px 14px 12px; margin-bottom: 4px;
+    border-bottom: 1px solid var(--border); background: var(--surface-2);
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0; text-align: left;
+  }
+  table.tbl-cards td:first-child::before { display: none; }
+  table.tbl-cards td.hide-phone { display: none; }
+  .table-wrap:has(.tbl-cards) { overflow: visible; }
+  .card:has(.tbl-cards) { background: transparent; border: none; box-shadow: none; }
+  .card:has(.tbl-cards) .pager { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); margin: 0 14px; }
 }

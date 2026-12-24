@@ -227,13 +227,13 @@ function viewEstoque(){
     var st = statusEstoque(m), d = disp(m), pct = Math.min(100, Math.round(d / m.max * 100));
     return '<tr>'
       + '<td><div class="mat-cell"><div class="mat-thumb">'+svg(I.box,16)+'</div><div><div class="cell-strong">'+m.nome+'</div><div class="cell-mute" style="font-size:12px">'+m.cod+' · '+m.cat+'</div></div></div></td>'
-      + '<td><span class="badge b-neutral plain">'+m.setor+'</span></td>'
-      + '<td class="cell-mono">'+nf(m.fisico)+' <span class="cell-mute">'+m.un+'</span></td>'
-      + '<td class="cell-mono cell-mute">'+nf(m.reserv)+'</td>'
-      + '<td class="cell-mono cell-strong">'+nf(d)+'</td>'
-      + '<td><div class="stockbar"><i style="width:'+pct+'%;background:'+barColor(st.cls)+'"></i></div></td>'
-      + '<td><span class="badge '+st.cls+'">'+st.txt+'</span></td>'
-      + '<td><button class="btn btn-ghost btn-icon btn-sm" title="Ver ficha">'+svg(I.eye,16)+'</button></td>'
+      + '<td data-label="Setor"><span class="badge b-neutral plain">'+m.setor+'</span></td>'
+      + '<td data-label="Físico" class="cell-mono">'+nf(m.fisico)+' <span class="cell-mute">'+m.un+'</span></td>'
+      + '<td data-label="Reservado" class="cell-mono cell-mute hide-phone">'+nf(m.reserv)+'</td>'
+      + '<td data-label="Disponível" class="cell-mono cell-strong">'+nf(d)+'</td>'
+      + '<td data-label="Nível" class="hide-phone"><div class="stockbar"><i style="width:'+pct+'%;background:'+barColor(st.cls)+'"></i></div></td>'
+      + '<td data-label="Status"><span class="badge '+st.cls+'">'+st.txt+'</span></td>'
+      + '<td data-label=""><button class="btn btn-ghost btn-icon btn-sm" title="Ver ficha">'+svg(I.eye,16)+'</button></td>'
       + '</tr>';
   }).join('');
 
@@ -249,7 +249,7 @@ function viewEstoque(){
   +   '<button class="btn btn-outline btn-sm">Status: Todos</button>'
   + '</div></div>'
 
-  + '<div class="card"><div class="table-wrap"><table class="tbl"><thead><tr>'
+  + '<div class="card"><div class="table-wrap"><table class="tbl tbl-cards"><thead><tr>'
   +   '<th>Material</th><th>Setor</th><th>Físico</th><th>Reservado</th><th>Disponível</th><th>Nível</th><th>Status</th><th></th>'
   +   '</tr></thead><tbody>'+rows+'</tbody></table></div>'
   +   '<div class="pager"><span>Mostrando 1–'+GM.materiais.length+' de '+GM.materiais.length+' materiais</span>'
@@ -263,14 +263,13 @@ function viewEstoque(){
 function viewSolicitacoes(){
   var rows = GM.solicitacoes.map(function(s){
     return '<tr>'
-      + '<td class="cell-mono cell-strong">'+s.id+'</td>'
-      + '<td><div class="cell-strong">'+s.itens+'</div><div class="cell-mute" style="font-size:12px">'+s.qtd+'</div></td>'
-      + '<td><span class="badge b-neutral plain">'+s.setor+'</span></td>'
-      + '<td>'+s.solic+'</td>'
-      + '<td>'+priBadge(s.pri)+'</td>'
-      + '<td class="cell-mute">'+s.data+'</td>'
-      + '<td>'+statusBadge(s.status)+'</td>'
-      + '<td><button class="btn btn-ghost btn-icon btn-sm">'+svg(I.eye,16)+'</button></td>'
+      + '<td><div class="cell-strong">'+s.itens+'</div><div class="cell-mute" style="font-size:12px">'+s.id+' · '+s.qtd+'</div></td>'
+      + '<td data-label="Setor"><span class="badge b-neutral plain">'+s.setor+'</span></td>'
+      + '<td data-label="Solicitante">'+s.solic+'</td>'
+      + '<td data-label="Prioridade">'+priBadge(s.pri)+'</td>'
+      + '<td data-label="Data" class="cell-mute">'+s.data+'</td>'
+      + '<td data-label="Status">'+statusBadge(s.status)+'</td>'
+      + '<td data-label=""><button class="btn btn-ghost btn-icon btn-sm">'+svg(I.eye,16)+'</button></td>'
       + '</tr>';
   }).join('');
 
@@ -285,8 +284,8 @@ function viewSolicitacoes(){
   +   '<div class="kpi"><div class="kpi-val">2</div><div class="kpi-label">Urgentes</div></div>'
   + '</div>'
 
-  + '<div class="card"><div class="table-wrap"><table class="tbl"><thead><tr>'
-  +   '<th>Nº</th><th>Itens</th><th>Setor</th><th>Solicitante</th><th>Prioridade</th><th>Data</th><th>Status</th><th></th>'
+  + '<div class="card"><div class="table-wrap"><table class="tbl tbl-cards"><thead><tr>'
+  +   '<th>Itens</th><th>Setor</th><th>Solicitante</th><th>Prioridade</th><th>Data</th><th>Status</th><th></th>'
   +   '</tr></thead><tbody>'+rows+'</tbody></table></div>'
   +   '<div class="pager"><span>Mostrando 1–'+GM.solicitacoes.length+' de 23 solicitações</span>'
   +     '<div class="pages"><button>‹</button><button class="active">1</button><button>2</button><button>3</button><button>4</button><button>›</button></div></div>'
